@@ -21,6 +21,9 @@ import {
   Save,
   CheckCircle2,
   AlertCircle,
+  BookMarked,
+  Clock,
+  RotateCcw,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -30,6 +33,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
 } from 'recharts';
 
 const INITIAL_SCHOOL_SETTINGS = {
@@ -316,13 +320,8 @@ export default function App() {
 
   // Gate image upload
   const gateFileInputRef = useRef(null);
-  const [gateImageUrl, setGateImageUrl] = useState(() => {
-    try {
-      return localStorage.getItem('liga_beroanging_gate_image') || '/Sekolah_4.jpeg';
-    } catch {
-      return '/Sekolah_4.jpeg';
-    }
-  });
+  // Path permanen untuk GitHub & Vercel: simpan foto di folder public/gerbang-sekolah.jpg
+  const [gateImageUrl, setGateImageUrl] = useState('/gerbang-sekolah.jpg');
   const [gateImageError, setGateImageError] = useState(false);
 
   const handleTriggerGateUpload = () => {
@@ -518,7 +517,12 @@ export default function App() {
 
   const handleSaveSettings = (e) => {
     e.preventDefault();
-    showToast('Pengaturan perpustakaan berhasil disimpan!');
+    try {
+      localStorage.setItem('liga_beroanging_settings', JSON.stringify(schoolSettings));
+      showToast('Pengaturan perpustakaan berhasil disimpan!');
+    } catch {
+      showToast('Gagal menyimpan pengaturan.', 'error');
+    }
   };
 
   const handleOpenAddLoan = () => {
@@ -646,7 +650,8 @@ export default function App() {
     return books.filter(
       (b) =>
         b.judul.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.penulis.toLowerCase().includes(searchQuery.toLowerCase())
+        b.penulis.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        b.kategori.toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [books, searchQuery]);
 
@@ -675,6 +680,10 @@ export default function App() {
     }
     return items;
   }, [currentUser]);
+
+  const totalStok = books.reduce((sum, b) => sum + b.stok, 0);
+  const totalTersedia = books.reduce((sum, b) => sum + b.tersedia, 0);
+  const totalPinjamAktif = loans.filter((l) => l.status === 'Dipinjam').length;
 
   // ==========================================
   // HALAMAN LANDING
@@ -757,7 +766,7 @@ export default function App() {
                       </div>
                       <p className="text-sm font-bold text-white">Foto Gerbang Belum Terpasang</p>
                       <p className="text-xs text-blue-200 max-w-[220px]">
-                        Klik tombol di bawah untuk memilih file <strong>Sekolah_4.jpeg</strong> dari perangkat Anda.
+                        Simpan foto dengan nama <strong>gerbang-sekolah.jpg</strong> di folder <strong>public/</strong> agar permanen di GitHub &amp; Vercel, atau klik tombol di bawah untuk pratinjau sementara.
                       </p>
                       <button
                         type="button"
@@ -853,7 +862,8 @@ export default function App() {
           </div>
 
           {loginError && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
               {loginError}
             </div>
           )}
@@ -890,35 +900,35 @@ export default function App() {
             </div>
             <button
               type="submit"
-              className="w-full bg-blue-900 hover:bg-blue-950 text-white font-bold py-3 rounded-xl shadow-md transition"
+              className="w-full bg-blue-900 hover:bg-blue-950 text-white font-bold py-2.5 rounded-xl shadow-md transition"
             >
-              Masuk Sekarang
+              Masuk
             </button>
           </form>
 
           <div className="pt-4 border-t border-slate-100 space-y-2">
-            <p className="text-[11px] font-bold text-slate-400 text-center uppercase tracking-wider">
-              Akses Cepat (Demo)
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider text-center">
+              Login Cepat (Akun Demo)
             </p>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => handleDemoLogin('admin')}
-                className="text-xs font-semibold py-2 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 transition"
+                className="py-2 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold transition"
               >
                 Admin
               </button>
               <button
                 type="button"
                 onClick={() => handleDemoLogin('petugas')}
-                className="text-xs font-semibold py-2 px-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
+                className="py-2 px-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition"
               >
                 Petugas
               </button>
               <button
                 type="button"
                 onClick={() => handleDemoLogin('siswa1')}
-                className="text-xs font-semibold py-2 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 transition"
+                className="py-2 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition"
               >
                 Siswa
               </button>
@@ -933,6 +943,13 @@ export default function App() {
             &larr; Kembali ke Beranda
           </button>
         </div>
+
+        {toast && (
+          <div className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-sm font-semibold text-white ${toast.type === 'error' ? 'bg-red-600' : 'bg-blue-900'}`}>
+            {toast.type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4 text-amber-400" />}
+            {toast.message}
+          </div>
+        )}
       </div>
     );
   }
@@ -941,26 +958,27 @@ export default function App() {
   // APLIKASI UTAMA (DASHBOARD)
   // ==========================================
   return (
-    <div className="min-h-screen bg-slate-50 flex font-sans text-slate-800">
-      {/* Sidebar Mobile Overlay */}
+    <div className="min-h-screen bg-slate-50 text-slate-800 flex">
+      {/* Overlay Mobile */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-slate-900/50 z-30 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-blue-950 text-white flex flex-col transition-transform duration-300 ${
+        className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-blue-950 text-white flex flex-col transition-transform duration-300 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="h-20 px-5 flex items-center justify-between border-b border-blue-900">
+        <div className="p-5 border-b border-blue-900 flex items-center justify-between">
           <LigaLogo size="sm" light />
           <button
+            type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden text-blue-200 hover:text-white"
+            className="lg:hidden text-blue-300 hover:text-white"
           >
             <X className="w-5 h-5" />
           </button>
@@ -973,17 +991,18 @@ export default function App() {
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => {
                   setActiveMenu(item.id);
                   setSidebarOpen(false);
                 }}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition ${
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
                   active
                     ? 'bg-amber-400 text-blue-950 shadow-md'
-                    : 'text-blue-100 hover:bg-blue-900 hover:text-white'
+                    : 'text-blue-200 hover:bg-blue-900 hover:text-white'
                 }`}
               >
-                <Icon className="w-5 h-5 shrink-0" />
+                <Icon className="w-4 h-4 shrink-0" />
                 {item.label}
               </button>
             );
@@ -993,11 +1012,14 @@ export default function App() {
         <div className="p-4 border-t border-blue-900 space-y-3">
           <div className="px-3 py-2 rounded-xl bg-blue-900/60">
             <p className="text-xs font-bold text-white truncate">{currentUser?.nama}</p>
-            <p className="text-[11px] text-amber-300 capitalize">{currentUser?.role} • {currentUser?.kelas}</p>
+            <p className="text-[11px] text-amber-300 uppercase font-semibold tracking-wide">
+              {currentUser?.role} • {currentUser?.kelas}
+            </p>
           </div>
           <button
+            type="button"
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-200 hover:text-white text-sm font-semibold transition"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-200 hover:text-white text-xs font-bold transition"
           >
             <LogOut className="w-4 h-4" />
             Keluar
@@ -1007,98 +1029,138 @@ export default function App() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-20 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
+        <header className="sticky top-0 z-20 bg-white border-b border-slate-200 h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200"
+              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div>
-              <h1 className="text-lg sm:text-xl font-extrabold text-blue-950 capitalize">
-                {activeMenu === 'dashboard' && 'Dashboard Utama'}
-                {activeMenu === 'katalog' && 'Katalog Buku'}
-                {activeMenu === 'peminjaman' && 'Data Peminjaman'}
-                {activeMenu === 'anggota' && 'Data Anggota'}
-                {activeMenu === 'pengaturan' && 'Pengaturan Perpustakaan'}
-              </h1>
-              <p className="text-xs text-slate-500 hidden sm:block">{schoolSettings.namaSekolah}</p>
-            </div>
+            <h1 className="text-lg font-extrabold text-blue-950 capitalize">
+              {menuItems.find((m) => m.id === activeMenu)?.label || 'Dashboard'}
+            </h1>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-900 border border-blue-200 capitalize">
-              Role: {currentUser?.role}
-            </span>
+          <div className="text-xs text-slate-500 hidden sm:block">
+            {schoolSettings.namaSekolah}
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6">
-          {/* DASHBOARD */}
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+          {/* VIEW: DASHBOARD */}
           {activeMenu === 'dashboard' && (
-            <div className="space-y-6">
+            <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                  <p className="text-xs font-bold text-slate-500 uppercase">Total Judul Buku</p>
-                  <p className="text-3xl font-extrabold text-blue-950 mt-2">{books.length}</p>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
+                  <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center">
+                    <BookOpen className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Judul Buku</p>
+                    <p className="text-2xl font-extrabold text-blue-950">{books.length}</p>
+                  </div>
                 </div>
-                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                  <p className="text-xs font-bold text-slate-500 uppercase">Buku Tersedia</p>
-                  <p className="text-3xl font-extrabold text-emerald-600 mt-2">
-                    {books.reduce((acc, b) => acc + b.tersedia, 0)}
-                  </p>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                    <BookMarked className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Stok Tersedia</p>
+                    <p className="text-2xl font-extrabold text-blue-950">
+                      {totalTersedia} <span className="text-xs font-normal text-slate-400">/ {totalStok}</span>
+                    </p>
+                  </div>
                 </div>
-                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                  <p className="text-xs font-bold text-slate-500 uppercase">Sedang Dipinjam</p>
-                  <p className="text-3xl font-extrabold text-amber-500 mt-2">
-                    {loans.filter((l) => l.status === 'Dipinjam').length}
-                  </p>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
+                  <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                    <Clock className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Sedang Dipinjam</p>
+                    <p className="text-2xl font-extrabold text-blue-950">{totalPinjamAktif}</p>
+                  </div>
                 </div>
-                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                  <p className="text-xs font-bold text-slate-500 uppercase">Total Anggota</p>
-                  <p className="text-3xl font-extrabold text-blue-700 mt-2">{users.length}</p>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
+                  <div className="w-12 h-12 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+                    <Users className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Total Anggota</p>
+                    <p className="text-2xl font-extrabold text-blue-950">{users.length}</p>
+                  </div>
                 </div>
               </div>
 
-              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                <h2 className="text-base font-extrabold text-blue-950 mb-4">
-                  Statistik Peminjaman & Pengembalian (6 Bulan Terakhir)
-                </h2>
-                <div className="h-72 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={CHART_PEMINJAMAN}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="bulan" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} />
-                      <Tooltip />
-                      <Bar dataKey="pinjam" name="Dipinjam" fill="#1e3a8a" radius={[6, 6, 0, 0]} />
-                      <Bar dataKey="kembali" name="Dikembalikan" fill="#f59e0b" radius={[6, 6, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                  <h2 className="text-base font-extrabold text-blue-950 mb-4">
+                    Statistik Peminjaman &amp; Pengembalian (Semester Ganjil)
+                  </h2>
+                  <div className="h-72 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={CHART_PEMINJAMAN}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                        <XAxis dataKey="bulan" tick={{ fontSize: 12 }} />
+                        <YAxis tick={{ fontSize: 12 }} />
+                        <Tooltip />
+                        <Legend />
+                        <Bar dataKey="pinjam" name="Dipinjam" fill="#1e3a8a" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="kembali" name="Dikembalikan" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col">
+                  <h2 className="text-base font-extrabold text-blue-950 mb-4">
+                    Peminjaman Terbaru
+                  </h2>
+                  <div className="space-y-3 flex-1">
+                    {loans.slice(0, 5).map((l) => (
+                      <div key={l.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <p className="text-xs font-bold text-blue-950 truncate">{l.judulBuku}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{l.namaPeminjam} • {l.kelas}</p>
+                        <div className="flex items-center justify-between mt-2">
+                          <span className="text-[10px] text-slate-400">Tempo: {l.jatuhTempo}</span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              l.status === 'Dipinjam'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {l.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
+            </>
           )}
 
-          {/* KATALOG BUKU */}
+          {/* VIEW: KATALOG BUKU */}
           {activeMenu === 'katalog' && (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row gap-3 justify-between">
+            <div className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-md">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari judul buku atau penulis..."
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-blue-600 outline-none text-sm"
+                    placeholder="Cari judul, penulis, atau kategori..."
+                    className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 outline-none"
                   />
                 </div>
                 <button
+                  type="button"
                   onClick={handleOpenAddLoan}
-                  className="bg-blue-900 hover:bg-blue-950 text-white text-sm font-bold px-5 py-2.5 rounded-xl flex items-center justify-center gap-2 transition"
+                  className="bg-blue-900 hover:bg-blue-950 text-white text-sm font-bold px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition"
                 >
-                  <Plus className="w-4 h-4 text-amber-400" />
+                  <Plus className="w-4 h-4" />
                   Pinjam Buku
                 </button>
               </div>
@@ -1108,89 +1170,96 @@ export default function App() {
                   <div key={b.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
                     <div className={`h-36 bg-gradient-to-br ${b.warnaCover} p-4 text-white flex flex-col justify-between`}>
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">{b.kategori}</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20">{b.kelas}</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                          {b.kategori}
+                        </span>
+                        <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full">
+                          {b.kelas}
+                        </span>
                       </div>
                       <h3 className="font-bold text-base leading-snug">{b.judul}</h3>
                     </div>
                     <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                      <p className="text-xs text-slate-600 line-clamp-3">{b.deskripsi}</p>
-                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                        <span className="font-semibold text-blue-950 truncate">{b.penulis}</span>
-                        <span className={`font-bold px-2 py-0.5 rounded-full ${b.tersedia > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
-                          {b.tersedia}/{b.stok}
+                      <p className="text-xs text-slate-600">{b.deskripsi}</p>
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                        <span className="font-semibold text-blue-900">{b.penulis}</span>
+                        <span className={`font-bold ${b.tersedia > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                          Tersedia: {b.tersedia}/{b.stok}
                         </span>
                       </div>
                     </div>
                   </div>
                 ))}
+                {filteredBooks.length === 0 && (
+                  <div className="col-span-full py-12 text-center text-slate-400 text-sm">
+                    Tidak ada buku yang cocok dengan pencarian Anda.
+                  </div>
+                )}
               </div>
             </div>
           )}
 
-          {/* PEMINJAMAN */}
+          {/* VIEW: PEMINJAMAN */}
           {activeMenu === 'peminjaman' && (
             <div className="space-y-5">
-              <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
-                <div className="flex flex-wrap gap-2">
-                  {['Semua', 'Dipinjam', 'Dikembalikan'].map((st) => (
-                    <button
-                      key={st}
-                      onClick={() => setLoanFilter(st)}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-                        loanFilter === st
-                          ? 'bg-blue-900 text-white'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={loanSearch}
-                    onChange={(e) => setLoanSearch(e.target.value)}
-                    placeholder="Cari peminjam / buku..."
-                    className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                  <button
-                    onClick={handleOpenAddLoan}
-                    className="bg-amber-400 hover:bg-amber-300 text-blue-950 text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shrink-0 transition"
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={loanSearch}
+                      onChange={(e) => setLoanSearch(e.target.value)}
+                      placeholder="Cari peminjam atau buku..."
+                      className="pl-9 pr-4 py-2 rounded-xl bg-white border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 outline-none"
+                    />
+                  </div>
+                  <select
+                    value={loanFilter}
+                    onChange={(e) => setLoanFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm font-medium outline-none"
                   >
-                    <Plus className="w-4 h-4" />
-                    Tambah
-                  </button>
+                    <option value="Semua">Semua Status</option>
+                    <option value="Dipinjam">Dipinjam</option>
+                    <option value="Dikembalikan">Dikembalikan</option>
+                  </select>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleOpenAddLoan}
+                  className="bg-blue-900 hover:bg-blue-950 text-white text-sm font-bold px-4 py-2 rounded-xl flex items-center justify-center gap-2 transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  Catat Peminjaman
+                </button>
               </div>
 
               <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
                       <tr>
-                        <th className="px-4 py-3 font-bold">Peminjam</th>
-                        <th className="px-4 py-3 font-bold">Buku</th>
-                        <th className="px-4 py-3 font-bold">Tgl Pinjam</th>
-                        <th className="px-4 py-3 font-bold">Jatuh Tempo</th>
-                        <th className="px-4 py-3 font-bold">Status</th>
-                        <th className="px-4 py-3 font-bold text-right">Aksi</th>
+                        <th className="px-4 py-3">Peminjam</th>
+                        <th className="px-4 py-3">Judul Buku</th>
+                        <th className="px-4 py-3">Tgl Pinjam</th>
+                        <th className="px-4 py-3">Jatuh Tempo</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3 text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {filteredLoans.map((l) => (
-                        <tr key={l.id} className="hover:bg-slate-50/70">
+                        <tr key={l.id} className="hover:bg-slate-50/60">
                           <td className="px-4 py-3">
-                            <div className="font-bold text-blue-950">{l.namaPeminjam}</div>
-                            <div className="text-xs text-slate-500">{l.kelas}</div>
+                            <p className="font-bold text-blue-950">{l.namaPeminjam}</p>
+                            <p className="text-xs text-slate-500">{l.kelas}</p>
                           </td>
                           <td className="px-4 py-3 font-medium text-slate-700">{l.judulBuku}</td>
                           <td className="px-4 py-3 text-xs text-slate-600">{l.tanggalPinjam}</td>
                           <td className="px-4 py-3 text-xs text-slate-600">{l.jatuhTempo}</td>
                           <td className="px-4 py-3">
                             <span
-                              className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${
+                              className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                                 l.status === 'Dipinjam'
                                   ? 'bg-amber-100 text-amber-800'
                                   : 'bg-emerald-100 text-emerald-800'
@@ -1199,22 +1268,25 @@ export default function App() {
                               {l.status}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right space-x-2">
+                          <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                             {l.status === 'Dipinjam' && (
                               <button
+                                type="button"
                                 onClick={() => handleReturnLoan(l.id)}
-                                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition"
                               >
+                                <RotateCcw className="w-3.5 h-3.5" />
                                 Kembalikan
                               </button>
                             )}
                             {currentUser?.role !== 'siswa' && (
                               <button
+                                type="button"
                                 onClick={() => handleDeleteLoan(l.id)}
-                                className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition"
+                                className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition"
                                 title="Hapus"
                               >
-                                <Trash2 className="w-4 h-4 inline" />
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             )}
                           </td>
@@ -1222,8 +1294,8 @@ export default function App() {
                       ))}
                       {filteredLoans.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500">
-                            Belum ada data peminjaman yang sesuai.
+                          <td colSpan={6} className="px-4 py-10 text-center text-slate-400 text-sm">
+                            Belum ada data peminjaman.
                           </td>
                         </tr>
                       )}
@@ -1234,26 +1306,28 @@ export default function App() {
             </div>
           )}
 
-          {/* DATA ANGGOTA */}
+          {/* VIEW: DATA ANGGOTA */}
           {activeMenu === 'anggota' && currentUser?.role !== 'siswa' && (
             <div className="space-y-5">
-              <div className="flex flex-wrap gap-3 justify-between items-center">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-slate-600">
-                  Total terdaftar: <strong className="text-blue-950">{users.length}</strong> anggota
+                  Kelola akun admin, petugas, dan siswa perpustakaan.
                 </p>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={handleSaveUsersManual}
-                    className="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition"
+                    className="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition"
                   >
                     <Save className="w-4 h-4" />
-                    Simpan Data
+                    Simpan
                   </button>
                   <button
+                    type="button"
                     onClick={handleOpenAddUser}
-                    className="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition"
+                    className="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 transition"
                   >
-                    <Plus className="w-4 h-4 text-amber-400" />
+                    <Plus className="w-4 h-4" />
                     Tambah Anggota
                   </button>
                 </div>
@@ -1262,42 +1336,45 @@ export default function App() {
               <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
                       <tr>
-                        <th className="px-4 py-3 font-bold">Nama</th>
-                        <th className="px-4 py-3 font-bold">Username</th>
-                        <th className="px-4 py-3 font-bold">Role</th>
-                        <th className="px-4 py-3 font-bold">NIS / Kelas</th>
-                        <th className="px-4 py-3 font-bold text-right">Aksi</th>
+                        <th className="px-4 py-3">Nama</th>
+                        <th className="px-4 py-3">Username</th>
+                        <th className="px-4 py-3">Peran</th>
+                        <th className="px-4 py-3">Kelas / Jabatan</th>
+                        <th className="px-4 py-3 text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {users.map((u) => (
-                        <tr key={u.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3 font-bold text-blue-950">{u.nama}</td>
-                          <td className="px-4 py-3 text-slate-600">{u.username}</td>
+                        <tr key={u.id} className="hover:bg-slate-50/60">
                           <td className="px-4 py-3">
-                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-900 capitalize">
+                            <p className="font-bold text-blue-950">{u.nama}</p>
+                            <p className="text-xs text-slate-400">NIS: {u.nis || '-'}</p>
+                          </td>
+                          <td className="px-4 py-3 text-slate-600 font-mono text-xs">{u.username}</td>
+                          <td className="px-4 py-3">
+                            <span className="text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-blue-50 text-blue-800">
                               {u.role}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-600">
-                            {u.nis} • {u.kelas}
-                          </td>
+                          <td className="px-4 py-3 text-slate-600 text-xs">{u.kelas}</td>
                           <td className="px-4 py-3 text-right space-x-1">
                             <button
+                              type="button"
                               onClick={() => handleOpenEditUser(u)}
-                              className="p-1.5 rounded-lg text-blue-700 hover:bg-blue-50"
+                              className="p-1.5 rounded-lg text-blue-700 hover:bg-blue-50 transition"
                               title="Edit"
                             >
-                              <Edit3 className="w-4 h-4 inline" />
+                              <Edit3 className="w-4 h-4" />
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleDeleteUser(u.id)}
-                              className="p-1.5 rounded-lg text-red-600 hover:bg-red-50"
+                              className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition"
                               title="Hapus"
                             >
-                              <Trash2 className="w-4 h-4 inline" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </td>
                         </tr>
@@ -1309,12 +1386,16 @@ export default function App() {
             </div>
           )}
 
-          {/* PENGATURAN */}
+          {/* VIEW: PENGATURAN */}
           {activeMenu === 'pengaturan' && (
             <form
               onSubmit={handleSaveSettings}
-              className="bg-white rounded-2xl border border-slate-200 p-6 max-w-2xl space-y-4 shadow-sm"
+              className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm max-w-3xl space-y-5"
             >
+              <div>
+                <h2 className="text-base font-extrabold text-blue-950">Pengaturan Perpustakaan</h2>
+                <p className="text-xs text-slate-500">Ubah informasi sekolah dan aturan peminjaman.</p>
+              </div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Nama Sekolah</label>
@@ -1334,11 +1415,29 @@ export default function App() {
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Tagline Utama</label>
+                  <input
+                    type="text"
+                    value={schoolSettings.taglineUtama}
+                    onChange={(e) => setSchoolSettings({ ...schoolSettings, taglineUtama: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Alamat</label>
+                  <input
+                    type="text"
+                    value={schoolSettings.alamat}
+                    onChange={(e) => setSchoolSettings({ ...schoolSettings, alamat: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Durasi Pinjam (Hari)</label>
                   <input
                     type="number"
-                    min="1"
+                    min={1}
                     value={schoolSettings.durasiPinjamHari}
                     onChange={(e) => setSchoolSettings({ ...schoolSettings, durasiPinjamHari: Number(e.target.value) })}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
@@ -1348,103 +1447,110 @@ export default function App() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Maks. Buku Dipinjam</label>
                   <input
                     type="number"
-                    min="1"
+                    min={1}
                     value={schoolSettings.maksBukuPinjam}
                     onChange={(e) => setSchoolSettings({ ...schoolSettings, maksBukuPinjam: Number(e.target.value) })}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Alamat Sekolah</label>
-                <input
-                  type="text"
-                  value={schoolSettings.alamat}
-                  onChange={(e) => setSchoolSettings({ ...schoolSettings, alamat: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
-                />
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  className="bg-blue-900 hover:bg-blue-950 text-white text-sm font-bold px-5 py-2.5 rounded-xl flex items-center gap-2 transition"
+                >
+                  <Save className="w-4 h-4" />
+                  Simpan Pengaturan
+                </button>
               </div>
-              <button
-                type="submit"
-                className="bg-blue-900 hover:bg-blue-950 text-white text-sm font-bold px-6 py-2.5 rounded-xl flex items-center gap-2 transition"
-              >
-                <Save className="w-4 h-4 text-amber-400" />
-                Simpan Pengaturan
-              </button>
             </form>
           )}
         </main>
       </div>
 
-      {/* MODAL TAMBAH / EDIT ANGGOTA */}
+      {/* MODAL: TAMBAH / EDIT ANGGOTA */}
       {showUserModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveUser}
-            className="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-blue-950">
-                {editingUser ? 'Edit Data Anggota' : 'Tambah Anggota Baru'}
+              <h3 className="text-base font-extrabold text-blue-950">
+                {editingUser ? 'Edit Anggota' : 'Tambah Anggota Baru'}
               </h3>
               <button type="button" onClick={() => setShowUserModal(false)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="space-y-3">
-              <input
-                type="text"
-                placeholder="Nama Lengkap"
-                value={userForm.nama}
-                onChange={(e) => setUserForm({ ...userForm, nama: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
-              />
-              <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap</label>
                 <input
                   type="text"
-                  placeholder="Username"
-                  value={userForm.username}
-                  onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <input
-                  type="text"
-                  placeholder="Password"
-                  value={userForm.password}
-                  onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
+                  required
+                  value={userForm.nama}
+                  onChange={(e) => setUserForm({ ...userForm, nama: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={userForm.role}
-                  onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none bg-white"
-                >
-                  <option value="siswa">Siswa</option>
-                  <option value="petugas">Petugas</option>
-                  <option value="admin">Admin</option>
-                </select>
-                <input
-                  type="text"
-                  placeholder="Kelas / Jabatan"
-                  value={userForm.kelas}
-                  onChange={(e) => setUserForm({ ...userForm, kelas: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
-                />
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Username</label>
+                  <input
+                    type="text"
+                    required
+                    value={userForm.username}
+                    onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                  <input
+                    type="text"
+                    required
+                    value={userForm.password}
+                    onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Peran</label>
+                  <select
+                    value={userForm.role}
+                    onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none"
+                  >
+                    <option value="siswa">Siswa</option>
+                    <option value="petugas">Petugas</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Kelas / Jabatan</label>
+                  <input
+                    type="text"
+                    value={userForm.kelas}
+                    onChange={(e) => setUserForm({ ...userForm, kelas: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none"
+                  />
+                </div>
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowUserModal(false)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl text-sm font-bold bg-blue-900 hover:bg-blue-950 text-white"
+                className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-950 text-xs font-bold text-white"
               >
                 Simpan
               </button>
@@ -1453,15 +1559,15 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL TAMBAH PEMINJAMAN */}
+      {/* MODAL: CATAT PEMINJAMAN */}
       {showLoanModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveLoan}
-            className="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-blue-950">Catat Peminjaman Buku</h3>
+              <h3 className="text-base font-extrabold text-blue-950">Catat Peminjaman Buku</h3>
               <button type="button" onClick={() => setShowLoanModal(false)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
               </button>
@@ -1470,10 +1576,11 @@ export default function App() {
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Peminjam</label>
                 <select
+                  required
                   value={loanForm.userId}
                   onChange={(e) => setLoanForm({ ...loanForm, userId: e.target.value })}
                   disabled={currentUser?.role === 'siswa'}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none bg-white disabled:bg-slate-100"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none disabled:bg-slate-100"
                 >
                   {users.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -1485,10 +1592,12 @@ export default function App() {
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Pilih Buku</label>
                 <select
+                  required
                   value={loanForm.bookId}
                   onChange={(e) => setLoanForm({ ...loanForm, bookId: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none"
                 >
+                  <option value="">-- Pilih Buku --</option>
                   {books.map((b) => (
                     <option key={b.id} value={b.id} disabled={b.tersedia <= 0}>
                       {b.judul} (Tersedia: {b.tersedia})
@@ -1500,9 +1609,10 @@ export default function App() {
                 <label className="block text-xs font-bold text-slate-700 mb-1">Tanggal Pinjam</label>
                 <input
                   type="date"
+                  required
                   value={loanForm.tanggalPinjam}
                   onChange={(e) => setLoanForm({ ...loanForm, tanggalPinjam: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none"
                 />
               </div>
             </div>
@@ -1510,13 +1620,13 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowLoanModal(false)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl text-sm font-bold bg-amber-400 hover:bg-amber-300 text-blue-950"
+                className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-950 text-xs font-bold text-white"
               >
                 Simpan Peminjaman
               </button>
@@ -1527,16 +1637,8 @@ export default function App() {
 
       {/* TOAST */}
       {toast && (
-        <div
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-sm font-semibold text-white ${
-            toast.type === 'error' ? 'bg-red-600' : 'bg-blue-900'
-          }`}
-        >
-          {toast.type === 'error' ? (
-            <AlertCircle className="w-4 h-4" />
-          ) : (
-            <CheckCircle2 className="w-4 h-4 text-amber-400" />
-          )}
+        <div className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-sm font-semibold text-white ${toast.type === 'error' ? 'bg-red-600' : 'bg-blue-900'}`}>
+          {toast.type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4 text-amber-400" />}
           {toast.message}
         </div>
       )}
